@@ -23,6 +23,11 @@ export interface SourceAdapter {
   listTables(): Promise<string[]>;
   /** Column names of one table. Throws if the table does not exist. */
   listColumns(table: string): Promise<string[]>;
+  /**
+   * Optional. The value this source stores for a blank cell in this column, when it is
+   * not NULL (Grist stores a blank reference as 0). Rules treat it like an empty value.
+   */
+  blankValue?(table: string, column: string): Promise<SqlParam | undefined>;
   /** Run one read-only SELECT with `?` parameters and return its rows. */
   query(sql: string, params: readonly SqlParam[]): Promise<Row[]>;
   /** Release the connection. */

@@ -13,20 +13,51 @@ export interface CompiledRule {
   params: SqlParam[];
 }
 
+/** Finds the source's blank value for a column, if it has one besides NULL. */
+export type BlankLookup = (table: string, column: string) => SqlParam | undefined;
+
+const noBlanks: BlankLookup = () => undefined;
+
+/** The [table, column] pairs whose empty values a rule cares about. */
+export function columnsNeedingBlanks(rule: Rule): Array<[table: string, column: string]> {
+  switch (rule.type) {
+    case 'unique':
+    case 'not_empty':
+      return rule.columns.map((column) => [rule.table, column]);
+    case 'ref_exists':
+      return [[rule.table, rule.column]];
+    case 'range':
+    case 'custom_sql':
+      return [];
+  }
+}
+
 /** Turn one rule into a SELECT that returns its offending rows. */
-export function compileRule(rule: Rule, dialect: Dialect): CompiledRule {
+export function compileRule(rule: Rule, dialect: Dialect, blankOf: BlankLookup = noBlanks): CompiledRule {
   const q = (name: string): string => dialect.quoteIdent(name);
-  const { sql, params } = buildQuery(rule, q);
+  const { sql, params } = buildQuery(rule, q, blankOf);
   const compiled: CompiledRule = { name: rule.name, type: rule.type, severity: rule.severity, sql, params };
   if (rule.description !== undefined) compiled.description = rule.description;
   return compiled;
 }
 
-function buildQuery(rule: Rule, q: (name: string) => string): { sql: string; params: SqlParam[] } {
+function buildQuery(
+  rule: Rule,
+  q: (name: string) => string,
+  blankOf: BlankLookup,
+): { sql: string; params: SqlParam[] } {
   switch (rule.type) {
     case 'unique': {
+      const params: SqlParam[] = [];
       const cols = rule.columns.map(q).join(', ');
-      const notNull = rule.columns.map((c) => `${q(c)} IS NOT NULL`).join(' AND ');
+      const notNull = rule.columns
+        .map((c) => {
+          const blank = blankOf(rule.table, c);
+          if (blank === undefined) return `${q(c)} IS NOT NULL`;
+          params.push(blank);
+          return `${q(c)} IS NOT NULL AND ${q(c)} <> ?`;
+        })
+        .join(' AND ');
       return {
         sql: [
           `SELECT ${cols}, COUNT(*) AS duplicate_count`,
@@ -35,28 +66,39 @@ function buildQuery(rule: Rule, q: (name: string) => string): { sql: string; par
           `GROUP BY ${cols}`,
           `HAVING COUNT(*) > 1`,
         ].join('\n'),
-        params: [],
+        params,
       };
     }
 
     case 'not_empty': {
-      const conditions = rule.columns.map((c) => `${q(c)} IS NULL OR TRIM(${q(c)}) = ''`).join('\n   OR ');
-      return { sql: `SELECT *\nFROM ${q(rule.table)}\nWHERE ${conditions}`, params: [] };
+      const params: SqlParam[] = [];
+      const conditions = rule.columns
+        .map((c) => {
+          const blank = blankOf(rule.table, c);
+          if (blank === undefined) return `${q(c)} IS NULL OR TRIM(${q(c)}) = ''`;
+          params.push(blank);
+          return `${q(c)} IS NULL OR TRIM(${q(c)}) = '' OR ${q(c)} = ?`;
+        })
+        .join('\n   OR ');
+      return { sql: `SELECT *\nFROM ${q(rule.table)}\nWHERE ${conditions}`, params };
     }
 
-    case 'ref_exists':
+    case 'ref_exists': {
+      const blank = blankOf(rule.table, rule.column);
+      const skipBlank = blank === undefined ? '' : ` AND o.${q(rule.column)} <> ?`;
       return {
         sql: [
           `SELECT o.*`,
           `FROM ${q(rule.table)} AS o`,
-          `WHERE o.${q(rule.column)} IS NOT NULL`,
+          `WHERE o.${q(rule.column)} IS NOT NULL${skipBlank}`,
           `  AND NOT EXISTS (`,
           `    SELECT 1 FROM ${q(rule.references.table)} AS r`,
           `    WHERE r.${q(rule.references.column)} = o.${q(rule.column)}`,
           `  )`,
         ].join('\n'),
-        params: [],
+        params: blank === undefined ? [] : [blank],
       };
+    }
 
     case 'range': {
       const conditions: string[] = [];

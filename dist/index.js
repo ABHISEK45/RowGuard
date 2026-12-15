@@ -7425,6 +7425,8 @@ var GristAdapter = class {
   #apiKey;
   #fetch;
   #timeoutMs;
+  /** Column types per table ("Text", "Ref:Customers", ...), filled by listColumns. */
+  #columnTypes = /* @__PURE__ */ new Map();
   constructor(options) {
     this.#base = `${options.server.replace(/\/+$/, "")}/api/docs/${encodeURIComponent(options.docId)}`;
     this.#apiKey = options.apiKey;
@@ -7439,7 +7441,19 @@ var GristAdapter = class {
     const body = await this.#request("GET", `/tables/${encodeURIComponent(table)}/columns`, void 0, {
       notFound: `Table not found: ${table}`
     });
-    return ["id", ...body.columns.map((column) => column.id).filter((id) => !isGristInternalColumn(id))];
+    const columns = body.columns.filter((column) => !isGristInternalColumn(column.id));
+    this.#columnTypes.set(table, new Map(columns.map((column) => [column.id, column.fields?.type ?? "Any"])));
+    return ["id", ...columns.map((column) => column.id)];
+  }
+  /**
+   * Grist stores a blank reference as 0 (row ids start at 1), so 0 in a Ref column means empty.
+   * Blank Text is '' (already treated as empty) and blank numbers are 0, which cannot be told
+   * apart from a real zero, so they get no blank value.
+   */
+  async blankValue(table, column) {
+    if (!this.#columnTypes.has(table)) await this.listColumns(table);
+    const type = this.#columnTypes.get(table)?.get(column);
+    return type?.startsWith("Ref:") ? 0 : void 0;
   }
   async query(sql, params) {
     const args = params.map((param) => typeof param === "bigint" ? Number(param) : param);
@@ -27381,18 +27395,37 @@ function formatPath(path) {
 }
 
 // src/core/build-sql.ts
-function compileRule(rule, dialect) {
+var noBlanks = () => void 0;
+function columnsNeedingBlanks(rule) {
+  switch (rule.type) {
+    case "unique":
+    case "not_empty":
+      return rule.columns.map((column) => [rule.table, column]);
+    case "ref_exists":
+      return [[rule.table, rule.column]];
+    case "range":
+    case "custom_sql":
+      return [];
+  }
+}
+function compileRule(rule, dialect, blankOf = noBlanks) {
   const q = (name2) => dialect.quoteIdent(name2);
-  const { sql, params } = buildQuery(rule, q);
+  const { sql, params } = buildQuery(rule, q, blankOf);
   const compiled = { name: rule.name, type: rule.type, severity: rule.severity, sql, params };
   if (rule.description !== void 0) compiled.description = rule.description;
   return compiled;
 }
-function buildQuery(rule, q) {
+function buildQuery(rule, q, blankOf) {
   switch (rule.type) {
     case "unique": {
+      const params = [];
       const cols = rule.columns.map(q).join(", ");
-      const notNull = rule.columns.map((c) => `${q(c)} IS NOT NULL`).join(" AND ");
+      const notNull = rule.columns.map((c) => {
+        const blank = blankOf(rule.table, c);
+        if (blank === void 0) return `${q(c)} IS NOT NULL`;
+        params.push(blank);
+        return `${q(c)} IS NOT NULL AND ${q(c)} <> ?`;
+      }).join(" AND ");
       return {
         sql: [
           `SELECT ${cols}, COUNT(*) AS duplicate_count`,
@@ -27401,28 +27434,37 @@ function buildQuery(rule, q) {
           `GROUP BY ${cols}`,
           `HAVING COUNT(*) > 1`
         ].join("\n"),
-        params: []
+        params
       };
     }
     case "not_empty": {
-      const conditions = rule.columns.map((c) => `${q(c)} IS NULL OR TRIM(${q(c)}) = ''`).join("\n   OR ");
+      const params = [];
+      const conditions = rule.columns.map((c) => {
+        const blank = blankOf(rule.table, c);
+        if (blank === void 0) return `${q(c)} IS NULL OR TRIM(${q(c)}) = ''`;
+        params.push(blank);
+        return `${q(c)} IS NULL OR TRIM(${q(c)}) = '' OR ${q(c)} = ?`;
+      }).join("\n   OR ");
       return { sql: `SELECT *
 FROM ${q(rule.table)}
-WHERE ${conditions}`, params: [] };
+WHERE ${conditions}`, params };
     }
-    case "ref_exists":
+    case "ref_exists": {
+      const blank = blankOf(rule.table, rule.column);
+      const skipBlank = blank === void 0 ? "" : ` AND o.${q(rule.column)} <> ?`;
       return {
         sql: [
           `SELECT o.*`,
           `FROM ${q(rule.table)} AS o`,
-          `WHERE o.${q(rule.column)} IS NOT NULL`,
+          `WHERE o.${q(rule.column)} IS NOT NULL${skipBlank}`,
           `  AND NOT EXISTS (`,
           `    SELECT 1 FROM ${q(rule.references.table)} AS r`,
           `    WHERE r.${q(rule.references.column)} = o.${q(rule.column)}`,
           `  )`
         ].join("\n"),
-        params: []
+        params: blank === void 0 ? [] : [blank]
       };
+    }
     case "range": {
       const conditions = [];
       const params = [];
@@ -27472,7 +27514,14 @@ async function runRules(rules, adapter, options = {}) {
 async function runOne(rule, adapter, maxRows) {
   let compiled;
   try {
-    compiled = compileRule(rule, adapter.dialect);
+    const blanks = /* @__PURE__ */ new Map();
+    if (adapter.blankValue) {
+      for (const [table, column] of columnsNeedingBlanks(rule)) {
+        const blank = await adapter.blankValue(table, column);
+        if (blank !== void 0) blanks.set(`${table}.${column}`, blank);
+      }
+    }
+    compiled = compileRule(rule, adapter.dialect, (table, column) => blanks.get(`${table}.${column}`));
     const countRows = await adapter.query(
       `SELECT COUNT(*) AS failing_count FROM (
 ${compiled.sql}

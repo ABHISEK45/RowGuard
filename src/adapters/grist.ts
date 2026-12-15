@@ -17,7 +17,7 @@ interface TablesResponse {
   tables: Array<{ id: string }>;
 }
 interface ColumnsResponse {
-  columns: Array<{ id: string }>;
+  columns: Array<{ id: string; fields?: { type?: string } }>;
 }
 interface SqlResponse {
   records: Array<{ fields: Row }>;
@@ -42,6 +42,8 @@ export class GristAdapter implements SourceAdapter {
   readonly #apiKey: string;
   readonly #fetch: typeof fetch;
   readonly #timeoutMs: number;
+  /** Column types per table ("Text", "Ref:Customers", ...), filled by listColumns. */
+  readonly #columnTypes = new Map<string, Map<string, string>>();
 
   constructor(options: GristOptions) {
     this.#base = `${options.server.replace(/\/+$/, '')}/api/docs/${encodeURIComponent(options.docId)}`;
@@ -59,8 +61,21 @@ export class GristAdapter implements SourceAdapter {
     const body = await this.#request<ColumnsResponse>('GET', `/tables/${encodeURIComponent(table)}/columns`, undefined, {
       notFound: `Table not found: ${table}`,
     });
+    const columns = body.columns.filter((column) => !isGristInternalColumn(column.id));
+    this.#columnTypes.set(table, new Map(columns.map((column) => [column.id, column.fields?.type ?? 'Any'])));
     // Every Grist table has a row id column called "id"; the columns endpoint does not list it.
-    return ['id', ...body.columns.map((column) => column.id).filter((id) => !isGristInternalColumn(id))];
+    return ['id', ...columns.map((column) => column.id)];
+  }
+
+  /**
+   * Grist stores a blank reference as 0 (row ids start at 1), so 0 in a Ref column means empty.
+   * Blank Text is '' (already treated as empty) and blank numbers are 0, which cannot be told
+   * apart from a real zero, so they get no blank value.
+   */
+  async blankValue(table: string, column: string): Promise<SqlParam | undefined> {
+    if (!this.#columnTypes.has(table)) await this.listColumns(table);
+    const type = this.#columnTypes.get(table)?.get(column);
+    return type?.startsWith('Ref:') ? 0 : undefined;
   }
 
   async query(sql: string, params: readonly SqlParam[]): Promise<Row[]> {

@@ -1,6 +1,6 @@
-import { compileRule, type CompiledRule } from './build-sql.js';
+import { columnsNeedingBlanks, compileRule, type CompiledRule } from './build-sql.js';
 import type { Rule } from './schema.js';
-import type { Row, SourceAdapter } from './types.js';
+import type { Row, SourceAdapter, SqlParam } from './types.js';
 
 export const DEFAULT_MAX_ROWS = 20;
 
@@ -56,7 +56,15 @@ export async function runRules(
 async function runOne(rule: Rule, adapter: SourceAdapter, maxRows: number): Promise<RuleResult> {
   let compiled: CompiledRule | undefined;
   try {
-    compiled = compileRule(rule, adapter.dialect);
+    // Ask the source for blank values other than NULL (only some sources have them).
+    const blanks = new Map<string, SqlParam>();
+    if (adapter.blankValue) {
+      for (const [table, column] of columnsNeedingBlanks(rule)) {
+        const blank = await adapter.blankValue(table, column);
+        if (blank !== undefined) blanks.set(`${table}.${column}`, blank);
+      }
+    }
+    compiled = compileRule(rule, adapter.dialect, (table, column) => blanks.get(`${table}.${column}`));
 
     // Wrap the rule's query: one query for the total, one for a few sample rows.
     const countRows = await adapter.query(

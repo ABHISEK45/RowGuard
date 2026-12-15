@@ -125,7 +125,7 @@ source:
   api_key_env: GRIST_API_KEY   # name of the environment variable holding the key (default)
 ```
 
-Grist's internal columns (`manualSort`, `gristHelper_*`) are hidden from reports. The Grist adapter is tested against recorded API responses, not yet against a live Grist server. Grist stores a blank cell as a default value rather than NULL (for example `0` in a reference column, `''` in text), so `not_empty` and `ref_exists` may treat blank Grist cells differently from SQLite NULLs.
+Grist's internal columns (`manualSort`, `gristHelper_*`) are hidden from reports. The Grist adapter is tested against recorded API responses, not yet against a live Grist server. Grist stores a blank cell as a default value rather than NULL. RowGuard handles this: a blank reference (`0` in a Ref column) counts as empty, so `ref_exists` and `unique` skip it and `not_empty` reports it, and blank text (`''`) is empty for every source. A blank number in Grist is stored as `0` and cannot be told apart from a real zero, so `not_empty` does not report it.
 
 ## Safety
 

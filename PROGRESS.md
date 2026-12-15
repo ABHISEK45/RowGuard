@@ -11,7 +11,7 @@ Design doc: approved 15 Dec 2026 (kept outside the repo; the key decisions are c
 | 3 | Rules: schema, parser, SQL builder | Done |
 | 4 | Runner and reporter | Done |
 | 5 | CLI | Done |
-| 6 | Grist adapter | In progress: REST adapter done; waiting on the blank-value decision below |
+| 6 | Grist adapter | Done |
 | 7 | GitHub Action | Done (see self-test workflow) |
 | 8 | README with demo | Done |
 
@@ -57,9 +57,15 @@ Made while building:
 - Step 8: README shows the real demo output; `test/readme.test.ts` fails if the README and the actual output ever differ.
 - Step 8: README says plainly that the Grist adapter is tested only against recorded responses, and that `npx github:` and `uses: ABHISEK45/RowGuard@main` need the repository to be public.
 
-## Open question (asked 15 Dec 2026)
+## Decided after review
 
-Grist stores blank cells as type defaults, not NULL: Text `''`, Ref `0`, Int `0`, Numeric `0.0`, Bool `false` (grist-core `sandbox/grist/usertypes.py`). With identical SQL for every source, `ref_exists` reports every blank Grist reference as broken. Recommended fix: adapters report column types, and on Grist 0 in a Ref column counts as empty. Waiting on Abhisek's choice.
+- Grist blank values (decided by Abhisek, 15 Dec 2026): Grist stores blanks as type defaults, not NULL (Text `''`, Ref `0`, Int `0`, Numeric `0.0`; grist-core `sandbox/grist/usertypes.py`). Adapters may implement the optional `blankValue(table, column)`; the Grist adapter returns `0` for `Ref:` columns. `ref_exists` and `unique` skip that value, `not_empty` reports it. Blank Grist numbers stay indistinguishable from 0 and are not treated as empty.
+
+## Next (after v1)
+
+- Test against a live Grist document (needs an API key and a test doc).
+- The `npx github:` command and `uses: ABHISEK45/RowGuard@main` need the repository to be public.
+- Later features from the design: webhook server, results widget, more adapters, per-rule `where:` filters.
 
 ## How to resume
 
