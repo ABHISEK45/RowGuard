@@ -13,7 +13,7 @@ Design doc: approved 15 Dec 2026 (kept outside the repo; the key decisions are c
 | 5 | CLI | Done |
 | 6 | Grist adapter | In progress: REST adapter done; waiting on the blank-value decision below |
 | 7 | GitHub Action | Done (see self-test workflow) |
-| 8 | README with demo | Not started |
+| 8 | README with demo | Done |
 
 ## Decisions
 
@@ -54,6 +54,8 @@ Made while building:
 - Step 7: inputs `rules` (default `rowguard.yml`), `format`, `max-rows`; outputs `passed` and `exit-code`. The text report is also written to the job summary page, and failures appear as `::error` annotations.
 - Step 7: `.github/workflows/action-self-test.yml` runs the action from this repo twice on every push: a passing rules file must succeed, and `demo/rules.yml` (deliberate problems) must fail with exit code 1.
 - Step 7: demo data is `demo/shop.sql`; `npm run demo:db` rebuilds `demo/shop.db`, which is committed so the demo works right after cloning.
+- Step 8: README shows the real demo output; `test/readme.test.ts` fails if the README and the actual output ever differ.
+- Step 8: README says plainly that the Grist adapter is tested only against recorded responses, and that `npx github:` and `uses: ABHISEK45/RowGuard@main` need the repository to be public.
 
 ## Open question (asked 15 Dec 2026)
 
