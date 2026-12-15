@@ -105,4 +105,16 @@ describe('rowguard command (built, real process)', () => {
     expect(result.stdout).toContain('RowGuard: 2 rules, 1 passed, 1 failed');
     expect(result.stderr).toBe('');
   });
+
+  // Pretend to be Node 22 by overriding process.versions.node before cli.ts runs,
+  // using Node's --import to load a one-line setup module first. No real Node 22 needed.
+  it('exits 2 with a clear message on Node older than 24, and prints nothing else', () => {
+    const fake = 'data:text/javascript,Object.defineProperty(process.versions,"node",{value:"22.13.1"})';
+    const result = spawnSync(process.execPath, ['--import', fake, 'build/cli.js', 'check', 'demo/rules.yml'], {
+      encoding: 'utf8',
+    });
+    expect(result.status).toBe(2);
+    expect(result.stderr).toBe('rowguard: RowGuard needs Node 24 or newer (you have 22.13.1)\n');
+    expect(result.stdout).toBe('');
+  });
 });

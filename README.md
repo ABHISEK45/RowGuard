@@ -12,7 +12,7 @@ The repository includes a small shop database with a few deliberate problems ([d
 npx github:ABHISEK45/RowGuard check demo/rules.yml
 ```
 
-(From a clone, `npm ci` then `node build/cli.js check demo/rules.yml` does the same. The `npx github:` command and the Action below need the repository to be public.) Output, with `--max-rows 3`:
+(From a clone, `npm ci` then `node build/cli.js check demo/rules.yml` does the same.) Output, with `--max-rows 3`:
 
 ```text
 RowGuard: 8 rules, 2 passed, 5 failed, 1 warning, 0 errors
@@ -141,7 +141,7 @@ npm run build:action   # bundle the action into dist/ (commit the result)
 npm run demo:db        # rebuild demo/shop.db from demo/shop.sql
 ```
 
-Requires Node 24 or newer. TypeScript (strict), Vitest, ESLint. Progress and decisions: [PROGRESS.md](PROGRESS.md). How the code works, step by step: [docs/LEARNING.md](docs/LEARNING.md).
+Requires Node 24 or newer. TypeScript (strict), Vitest, ESLint. Progress and decisions: [PROGRESS.md](PROGRESS.md).
 
 ## License
 

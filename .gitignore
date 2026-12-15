@@ -3,3 +3,6 @@ build/
 coverage/
 *.log
 .DS_Store
+
+# Personal study notes, kept out of the repository
+docs/LEARNING.md

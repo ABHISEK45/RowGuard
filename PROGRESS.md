@@ -55,7 +55,9 @@ Made while building:
 - Step 7: `.github/workflows/action-self-test.yml` runs the action from this repo twice on every push: a passing rules file must succeed, and `demo/rules.yml` (deliberate problems) must fail with exit code 1.
 - Step 7: demo data is `demo/shop.sql`; `npm run demo:db` rebuilds `demo/shop.db`, which is committed so the demo works right after cloning.
 - Step 8: README shows the real demo output; `test/readme.test.ts` fails if the README and the actual output ever differ.
-- Step 8: README says plainly that the Grist adapter is tested only against recorded responses, and that `npx github:` and `uses: ABHISEK45/RowGuard@main` need the repository to be public.
+- Step 8: README says plainly that the Grist adapter is tested only against recorded responses.
+- Node version check: `src/cli.ts` checks `process.versions.node` before loading anything else and exits with code 2 and "RowGuard needs Node 24 or newer (you have X)" on older Node. On Node 22, `node:sqlite` prints an ExperimentalWarning; the check runs first, so that warning never appears. The rest of the code is loaded with a dynamic `import()` after the check, because static imports run before any code in the file.
+- `docs/LEARNING.md` is kept out of the repository (in `.gitignore`); it was removed from all history on 15 Dec 2026.
 
 ## Decided after review
 
@@ -64,7 +66,6 @@ Made while building:
 ## Next (after v1)
 
 - Test against a live Grist document (needs an API key and a test doc).
-- The `npx github:` command and `uses: ABHISEK45/RowGuard@main` need the repository to be public.
 - Later features from the design: webhook server, results widget, more adapters, per-rule `where:` filters.
 
 ## How to resume
