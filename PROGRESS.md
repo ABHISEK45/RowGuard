@@ -7,8 +7,8 @@ Design doc: approved 15 Dec 2026 (kept outside the repo; the key decisions are c
 | # | Step | Status |
 | --- | --- | --- |
 | 1 | Scaffold: TypeScript strict, ESLint, Vitest, CI, MIT license | Done |
-| 2 | SQLite adapter | Next |
-| 3 | Rules: schema, parser, SQL builder | Not started |
+| 2 | SQLite adapter | Done |
+| 3 | Rules: schema, parser, SQL builder | Next |
 | 4 | Runner and reporter | Not started |
 | 5 | CLI | Not started |
 | 6 | Grist adapter | Not started |
@@ -31,6 +31,8 @@ Made while building:
 
 - Step 1: TypeScript 6.0 (typescript-eslint does not support TypeScript 7 yet). `tsc` compiles `src/` to `build/` (not committed).
 - Step 1: ES modules (`"type": "module"`), so imports between files end in `.js` even though the files are `.ts`.
+- Step 2: SQLite uses Node's built-in `node:sqlite`, opened with `readOnly: true`. Adapter methods are `async` even though `node:sqlite` is synchronous, so SQLite and Grist share one interface.
+- Step 2: the `Dialect` object lives in `src/core/dialect.ts`; both SQLite and Grist use `sqliteDialect`.
 
 ## How to resume
 
