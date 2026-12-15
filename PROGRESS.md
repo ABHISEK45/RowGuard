@@ -8,8 +8,8 @@ Design doc: approved 15 Dec 2026 (kept outside the repo; the key decisions are c
 | --- | --- | --- |
 | 1 | Scaffold: TypeScript strict, ESLint, Vitest, CI, MIT license | Done |
 | 2 | SQLite adapter | Done |
-| 3 | Rules: schema, parser, SQL builder | Next |
-| 4 | Runner and reporter | Not started |
+| 3 | Rules: schema, parser, SQL builder | Done |
+| 4 | Runner and reporter | Next |
 | 5 | CLI | Not started |
 | 6 | Grist adapter | Not started |
 | 7 | GitHub Action | Not started |
@@ -33,6 +33,11 @@ Made while building:
 - Step 1: ES modules (`"type": "module"`), so imports between files end in `.js` even though the files are `.ts`.
 - Step 2: SQLite uses Node's built-in `node:sqlite`, opened with `readOnly: true`. Adapter methods are `async` even though `node:sqlite` is synchronous, so SQLite and Grist share one interface.
 - Step 2: the `Dialect` object lives in `src/core/dialect.ts`; both SQLite and Grist use `sqliteDialect`.
+- Step 3: zod 4 schema in `src/core/schema.ts` is the single source of truth for the rules file; types come from `z.infer`.
+- Step 3: unknown fields in the YAML are errors (strict objects), so a typo like `colums` is caught instead of ignored.
+- Step 3: `unique` on several columns checks the combination and ignores rows where any listed column is NULL.
+- Step 3: before running, every table and column named by a rule is checked against the source (`validateAgainstSource`). `custom_sql` is not checked; the source reports its errors.
+- Step 3: `custom_sql` check strips comments, then requires `SELECT`/`WITH` at the start and no `;`. A `;` inside a string literal is also rejected; acceptable for v1.
 
 ## How to resume
 
