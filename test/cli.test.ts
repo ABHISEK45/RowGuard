@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { EXIT, main, type Io } from '../src/main.js';
+import { MIN_NODE_MAJOR, nodeVersionProblem } from '../src/node-version.js';
 import { makeDb } from './helpers/db.js';
 
 /** A fake terminal that remembers what was printed. */
@@ -90,12 +91,16 @@ describe('main (in process)', () => {
   });
 });
 
+/** True when the Node running these tests is older than RowGuard supports. */
+const TOO_OLD_NODE = nodeVersionProblem(process.versions.node) !== undefined;
+
 describe('rowguard command (built, real process)', () => {
   beforeAll(() => {
     execFileSync('npx', ['tsc', '-p', 'tsconfig.build.json'], { stdio: 'inherit' });
   }, 60_000);
 
-  it('runs from the command line with the right exit code', () => {
+  // The CLI refuses to run below Node 24, so this test only makes sense on Node 24+ (as in CI).
+  it.skipIf(TOO_OLD_NODE)(`runs from the command line with the right exit code (needs Node ${MIN_NODE_MAJOR}+)`, () => {
     const dir = project(PASSING + FAILING);
     const result = spawnSync(process.execPath, [join(process.cwd(), 'build/cli.js'), 'check', 'rules.yml'], {
       cwd: dir,
@@ -115,6 +120,14 @@ describe('rowguard command (built, real process)', () => {
     });
     expect(result.status).toBe(2);
     expect(result.stderr).toBe('rowguard: RowGuard needs Node 24 or newer (you have 22.13.1)\n');
+    expect(result.stdout).toBe('');
+  });
+
+  // Runs only on Node older than 24: the real CLI must refuse with a clear message.
+  it.runIf(TOO_OLD_NODE)(`refuses to run when Node is older than ${MIN_NODE_MAJOR} (running ${process.versions.node})`, () => {
+    const result = spawnSync(process.execPath, ['build/cli.js', 'check', 'demo/rules.yml'], { encoding: 'utf8' });
+    expect(result.status).toBe(2);
+    expect(result.stderr).toContain(`RowGuard needs Node ${MIN_NODE_MAJOR} or newer`);
     expect(result.stdout).toBe('');
   });
 });
