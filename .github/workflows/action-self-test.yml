@@ -1,0 +1,43 @@
+# Runs this repository's own action (uses: ./) on the demo database:
+# a passing rules file must turn the step green, and the demo rules (which find
+# deliberate problems) must turn it red.
+name: Action self-test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  self-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Rules that pass
+        id: passing
+        uses: ./
+        with:
+          rules: test/fixtures/action/passing.yml
+
+      - name: Demo rules with deliberate failures
+        id: failing
+        uses: ./
+        continue-on-error: true
+        with:
+          rules: demo/rules.yml
+          max-rows: 3
+
+      - name: Check the outcomes
+        env:
+          PASSING: ${{ steps.passing.outcome }}
+          PASSED_OUTPUT: ${{ steps.passing.outputs.passed }}
+          FAILING: ${{ steps.failing.outcome }}
+          FAILING_EXIT: ${{ steps.failing.outputs.exit-code }}
+        run: |
+          echo "passing step: $PASSING (passed=$PASSED_OUTPUT)"
+          echo "failing step: $FAILING (exit-code=$FAILING_EXIT)"
+          test "$PASSING" = success
+          test "$PASSED_OUTPUT" = true
+          test "$FAILING" = failure
+          test "$FAILING_EXIT" = 1

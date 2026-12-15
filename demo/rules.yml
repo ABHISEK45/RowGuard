@@ -1,0 +1,61 @@
+# RowGuard demo rules for demo/shop.db.
+# Run:  npx rowguard check demo/rules.yml
+version: 1
+
+source:
+  type: sqlite
+  path: ./shop.db
+
+rules:
+  - name: customer ids are unique
+    table: customers
+    type: unique
+    columns: [id]
+
+  - name: customer emails are unique
+    table: customers
+    type: unique
+    columns: [email]
+    description: One account per person
+
+  - name: every customer has an email and a name
+    table: customers
+    type: not_empty
+    columns: [email, name]
+
+  - name: every order belongs to a real customer
+    table: orders
+    type: ref_exists
+    column: customer_id
+    references:
+      table: customers
+      column: id
+
+  - name: every order is for a real product
+    table: orders
+    type: ref_exists
+    column: product_id
+    references:
+      table: products
+      column: id
+
+  - name: prices are between 0 and 1000
+    table: products
+    type: range
+    column: price
+    min: 0
+    max: 1000
+
+  - name: quantities are at least 1
+    table: orders
+    type: range
+    column: quantity
+    min: 1
+    severity: warn
+
+  - name: shipped orders have a ship date
+    type: custom_sql
+    sql: |
+      SELECT id, status, shipped_at
+      FROM orders
+      WHERE status = 'shipped' AND shipped_at IS NULL

@@ -1,0 +1,30 @@
+name: RowGuard data checks
+description: Run data-quality rules from a YAML file against table data and fail the build when a rule fails.
+author: Abhisek Thakur
+branding:
+  icon: check-square
+  color: green
+
+inputs:
+  rules:
+    description: Path to the rules YAML file, relative to the repository root.
+    required: false
+    default: rowguard.yml
+  format:
+    description: Report format, text or json.
+    required: false
+    default: text
+  max-rows:
+    description: Sample rows shown per failing rule.
+    required: false
+    default: '20'
+
+outputs:
+  passed:
+    description: "'true' when no rule failed."
+  exit-code:
+    description: 0 all rules passed, 1 a rule failed, 2 RowGuard could not run.
+
+runs:
+  using: node24
+  main: dist/index.js

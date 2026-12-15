@@ -12,7 +12,7 @@ Design doc: approved 15 Dec 2026 (kept outside the repo; the key decisions are c
 | 4 | Runner and reporter | Done |
 | 5 | CLI | Done |
 | 6 | Grist adapter | In progress: REST adapter done; waiting on the blank-value decision below |
-| 7 | GitHub Action | Not started |
+| 7 | GitHub Action | Done (see self-test workflow) |
 | 8 | README with demo | Not started |
 
 ## Decisions
@@ -50,6 +50,10 @@ Made while building:
 - Step 6: `manualSort` and `gristHelper_*` columns are removed from column lists and from every returned row.
 - Step 6: the API key comes from the environment variable named by `api_key_env` (default `GRIST_API_KEY`); it is never read from the rules file.
 - Step 6: tests use a fake `fetch` with responses shaped like Grist's API reference; no live Grist test yet (needs an API key and a test document from Abhisek).
+- Step 7: the action is a JavaScript action (`runs.using: node24`), bundled with esbuild into `dist/index.js`, which is committed. CI fails if `dist/` is out of date.
+- Step 7: inputs `rules` (default `rowguard.yml`), `format`, `max-rows`; outputs `passed` and `exit-code`. The text report is also written to the job summary page, and failures appear as `::error` annotations.
+- Step 7: `.github/workflows/action-self-test.yml` runs the action from this repo twice on every push: a passing rules file must succeed, and `demo/rules.yml` (deliberate problems) must fail with exit code 1.
+- Step 7: demo data is `demo/shop.sql`; `npm run demo:db` rebuilds `demo/shop.db`, which is committed so the demo works right after cloning.
 
 ## Open question (asked 15 Dec 2026)
 

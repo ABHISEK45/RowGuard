@@ -19,3 +19,7 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      - name: Check the bundled action in dist/ is up to date
+        run: |
+          npm run build:action
+          git diff --exit-code dist/ || (echo "dist/ is out of date: run npm run build:action and commit" && exit 1)

@@ -12,4 +12,9 @@ export default tseslint.config(
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
     },
   },
+  {
+    // Plain JavaScript helper scripts run by Node.
+    files: ['scripts/**/*.js'],
+    languageOptions: { globals: { URL: 'readonly', console: 'readonly' } },
+  },
 );

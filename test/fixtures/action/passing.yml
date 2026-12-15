@@ -1,0 +1,9 @@
+# Rules that pass on demo/shop.db; used by the action self-test workflow.
+version: 1
+source:
+  type: sqlite
+  path: ../../../demo/shop.db
+rules:
+  - { name: customer ids are unique, type: unique, table: customers, columns: [id] }
+  - { name: every order is for a real product, type: ref_exists, table: orders, column: product_id, references: { table: products, column: id } }
+  - { name: quantities are at least 1, type: range, table: orders, column: quantity, min: 1, severity: warn }
