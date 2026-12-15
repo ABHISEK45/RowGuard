@@ -11,7 +11,7 @@ Design doc: approved 15 Dec 2026 (kept outside the repo; the key decisions are c
 | 3 | Rules: schema, parser, SQL builder | Done |
 | 4 | Runner and reporter | Done |
 | 5 | CLI | Done |
-| 6 | Grist adapter | Next |
+| 6 | Grist adapter | In progress: REST adapter done; waiting on the blank-value decision below |
 | 7 | GitHub Action | Not started |
 | 8 | README with demo | Not started |
 
@@ -46,6 +46,14 @@ Made while building:
 - Step 5: exit codes 0 = all passed, 1 = a rule failed, 2 = RowGuard could not run (bad args, bad file, unknown column, missing database).
 - Step 5: a relative SQLite `path` in the rules file is resolved from the rules file's folder, not from where the command is run.
 - Step 5: all logic is in `src/main.ts` (`main(argv, io)` returns an exit code); `src/cli.ts` only wires it to the real process. `npm install` builds via `prepare`, so `npx github:ABHISEK45/RowGuard` works without npm publishing.
+- Step 6: Grist adapter uses `GET /tables`, `GET /tables/{id}/columns` and `POST /sql` with `{sql, args}`. `listColumns` adds the row id column `id`, which Grist's columns endpoint does not list.
+- Step 6: `manualSort` and `gristHelper_*` columns are removed from column lists and from every returned row.
+- Step 6: the API key comes from the environment variable named by `api_key_env` (default `GRIST_API_KEY`); it is never read from the rules file.
+- Step 6: tests use a fake `fetch` with responses shaped like Grist's API reference; no live Grist test yet (needs an API key and a test document from Abhisek).
+
+## Open question (asked 15 Dec 2026)
+
+Grist stores blank cells as type defaults, not NULL: Text `''`, Ref `0`, Int `0`, Numeric `0.0`, Bool `false` (grist-core `sandbox/grist/usertypes.py`). With identical SQL for every source, `ref_exists` reports every blank Grist reference as broken. Recommended fix: adapters report column types, and on Grist 0 in a Ref column counts as empty. Waiting on Abhisek's choice.
 
 ## How to resume
 
