@@ -9,8 +9,8 @@ Design doc: approved 15 Dec 2026 (kept outside the repo; the key decisions are c
 | 1 | Scaffold: TypeScript strict, ESLint, Vitest, CI, MIT license | Done |
 | 2 | SQLite adapter | Done |
 | 3 | Rules: schema, parser, SQL builder | Done |
-| 4 | Runner and reporter | Next |
-| 5 | CLI | Not started |
+| 4 | Runner and reporter | Done |
+| 5 | CLI | Next |
 | 6 | Grist adapter | Not started |
 | 7 | GitHub Action | Not started |
 | 8 | README with demo | Not started |
@@ -38,6 +38,10 @@ Made while building:
 - Step 3: `unique` on several columns checks the combination and ignores rows where any listed column is NULL.
 - Step 3: before running, every table and column named by a rule is checked against the source (`validateAgainstSource`). `custom_sql` is not checked; the source reports its errors.
 - Step 3: `custom_sql` check strips comments, then requires `SELECT`/`WITH` at the start and no `;`. A `;` inside a string literal is also rejected; acceptable for v1.
+- Step 4: rules run one after another (not in parallel), which keeps load on Grist low and output order stable.
+- Step 4: each rule runs two queries: `SELECT COUNT(*) FROM (rule) AS rowguard_check` and `SELECT * FROM (rule) AS rowguard_check LIMIT ?`. The sample query is skipped when the count is 0.
+- Step 4: four statuses: pass, fail (error severity), warn (warn severity, run still passes), error (rule could not run; fails the run). One broken rule does not stop the others.
+- Step 4: text report has no colours in v1; cells are cut at 40 characters and newlines shown as `\n`. JSON report includes the SQL and params that ran.
 
 ## How to resume
 
