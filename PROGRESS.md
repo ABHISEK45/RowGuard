@@ -10,8 +10,8 @@ Design doc: approved 15 Dec 2026 (kept outside the repo; the key decisions are c
 | 2 | SQLite adapter | Done |
 | 3 | Rules: schema, parser, SQL builder | Done |
 | 4 | Runner and reporter | Done |
-| 5 | CLI | Next |
-| 6 | Grist adapter | Not started |
+| 5 | CLI | Done |
+| 6 | Grist adapter | Next |
 | 7 | GitHub Action | Not started |
 | 8 | README with demo | Not started |
 
@@ -42,6 +42,10 @@ Made while building:
 - Step 4: each rule runs two queries: `SELECT COUNT(*) FROM (rule) AS rowguard_check` and `SELECT * FROM (rule) AS rowguard_check LIMIT ?`. The sample query is skipped when the count is 0.
 - Step 4: four statuses: pass, fail (error severity), warn (warn severity, run still passes), error (rule could not run; fails the run). One broken rule does not stop the others.
 - Step 4: text report has no colours in v1; cells are cut at 40 characters and newlines shown as `\n`. JSON report includes the SQL and params that ran.
+- Step 5: CLI is `rowguard check <rules.yml> [--format text|json] [--max-rows N]`, plus `--help` and `--version`. Built with Node's `util.parseArgs`.
+- Step 5: exit codes 0 = all passed, 1 = a rule failed, 2 = RowGuard could not run (bad args, bad file, unknown column, missing database).
+- Step 5: a relative SQLite `path` in the rules file is resolved from the rules file's folder, not from where the command is run.
+- Step 5: all logic is in `src/main.ts` (`main(argv, io)` returns an exit code); `src/cli.ts` only wires it to the real process. `npm install` builds via `prepare`, so `npx github:ABHISEK45/RowGuard` works without npm publishing.
 
 ## How to resume
 
